@@ -77,6 +77,13 @@ ansible-playbook --check -i hosts playbook.yml | ansible-recap --plain -
 | 1 | something to report, summary printed |
 | 2 | bad usage, unreadable file or not an ansible JSON result |
 
+## Development
+
+```
+nix develop      # jq, glow, bats, shellcheck
+nix flake check  # shellcheck + bats tests
+```
+
 ## License
 
 GPL-3.0-only, see [LICENSE](LICENSE).
