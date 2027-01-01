@@ -1,72 +1,60 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-_G_FILE=""
-_G_HOSTS=()
+usage() { echo "Usage: ansible-recap [--plain] result.json|-" >&2; exit 2; }
 
-_fetch_hosts() {
-  jq -r '.stats | keys[]' < "${_G_FILE}" | tr "\n" " "
-}
+plain=0
+file=""
+for arg in "$@"; do
+  case $arg in
+    -p|--plain) plain=1 ;;
+    -h|--help) usage ;;
+    *) [[ -z $file ]] || usage; file="$arg" ;;
+  esac
+done
+[[ -n $file ]] || usage
 
-_print_host() {
-  host="$1"
+if [[ $file == "-" ]]; then
+  file=$(mktemp)
+  trap 'rm -f "$file"' EXIT
+  cat > "$file"
+fi
 
-  changed=$(jq ".stats[\"$host\"].changed" < "${_G_FILE}")
-  failures=$(jq ".stats[\"$host\"].failures" < "${_G_FILE}")
-  unreachable=$(jq ".stats[\"$host\"].unreachable" < "${_G_FILE}")
+[[ -r $file ]] || { echo "ansible-recap: cannot read '$file'" >&2; exit 2; }
+jq -e '.stats' < "$file" >/dev/null 2>&1 \
+  || { echo "ansible-recap: '$file' is not an ansible JSON result" >&2; exit 2; }
 
-  status=''
+# One row per host that changed, failed or is unreachable.
+rows=$(jq -r '
+  .stats | to_entries[]
+  | select(.value.changed > 0 or .value.failures > 0 or .value.unreachable > 0)
+  | "| \(if .value.failures > 0 or .value.unreachable > 0 then "🟥" else "🟨" end)"
+    + " | \(.key) | \(.value.changed) | \(.value.failures) | \(.value.unreachable) |"
+' < "$file")
 
-  [[ $changed -eq 0 ]] || status="🟨"
-  [[ $failures -eq 0 ]] || status="🟥"
-  [[ $unreachable -eq 0 ]] || status="🟥"
+[[ -n $rows ]] || exit 0
 
-  [[ -z $status ]] || echo "| $status | $host | $changed | $failures | $unreachable |"
-}
+# Tasks with a problem, and the hosts concerned.
+tasks=$(jq -r '
+  [.plays[]?.tasks[]?] [] |
+  . as $t
+  | [ $t.hosts | to_entries[]
+      | (if .value.unreachable then "🟥 unreachable"
+         elif .value.failed then "🟥 failed"
+         elif .value.changed then "🟨 changed" else empty end) as $s
+      | "\t 💻 \(.key) (\($s))"
+        + (if $s != "🟨 changed" and (.value.msg // "") != ""
+           then ": \(.value.msg | gsub("\n"; " "))" else "" end)
+    ]
+  | select(length > 0)
+  | "# task: \($t.task.name)\n" + join("\n") + "\n"
+' < "$file")
 
-_print_hosts() {
-  for host in "${_G_HOSTS[@]}"; do
-    _print_host "$host"
-  done
-}
-
-_print_changed() {
-  jq -r '
-    .plays[]
-    | .tasks[]
-    | select([.hosts | to_entries[] | .value.changed] | any)
-    | "# 🟨 task: \(.task.name)\n" +
-      ([
-        .hosts | to_entries[]
-        | select(.value.changed == true)
-        | .key as $key
-        | "\t 💻 \($key)"
-       ] | join("\n")
-      ) + "\n"
-    ' "${_G_FILE}"
-}
-
-_print_stats() {
-  output=$(_print_hosts)
-
-  [[ -z $output ]] && exit 0
-
-  changed=$(_print_changed)
-
-  {
-    echo "| Status | Host | Changes | Failures | Unreachable |"
-    echo "|:------:|------|--------:|---------:|------------:|"
-    printf '%s\n' "$output"
-    echo
-    echo "${changed}"
-  } | glow
-  exit 1
-}
-
-[[ $# -eq 1 ]] || exit 1
-
-_G_FILE="$1"
-
-# shellcheck disable=SC2207
-_G_HOSTS=($(_fetch_hosts))
-
-_print_stats
+{
+  echo "| Status | Host | Changes | Failures | Unreachable |"
+  echo "|:------:|------|--------:|---------:|------------:|"
+  printf '%s\n' "$rows"
+  echo
+  printf '%s\n' "$tasks"
+} | if [[ $plain -eq 1 ]]; then cat; else glow; fi
+exit 1

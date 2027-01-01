@@ -10,9 +10,12 @@ Example output:
      Status    │ Host               │    Changes │   Failures │ Unreachable
   ─────────────┼────────────────────┼────────────┼────────────┼─────────────
        🟨      │ dev.app.client     │          6 │          0 │           0
-       🟨      │ prod.app.client    │          5 │          0 │           0
-       🟨      │ state.app.client   │          5 │          0 │           0
+       🟥      │ prod.app.client    │          0 │          1 │           0
+       🟥      │ state.app.client   │          0 │          0 │           1
 ```
+
+🟨 means changes, 🟥 means failures or unreachable hosts. Below the table,
+each task that changed or failed is listed with its hosts and error message.
 
 ## Installation
 
@@ -36,6 +39,11 @@ pkgs = import nixpkgs {
 
 You can now install using `pkgs.ansible-recap`.
 
+### Other
+
+Requires `bash`, `jq` and [`glow`](https://github.com/charmbracelet/glow)
+in your `PATH`.
+
 ## Usage
 
 Set this into `ansible.cfg`:
@@ -55,3 +63,20 @@ And parse `result.json`:
 ansible-recap result.json
 ```
 
+Options: `--plain` prints raw Markdown instead of rendering with `glow`
+(handy in CI or pipes), and `-` reads the JSON from stdin:
+```
+ansible-playbook --check -i hosts playbook.yml | ansible-recap --plain -
+```
+
+### Exit codes
+
+| Code | Meaning |
+|-----:|---------|
+| 0 | nothing to report (no changes, failures or unreachable hosts) |
+| 1 | something to report, summary printed |
+| 2 | bad usage, unreadable file or not an ansible JSON result |
+
+## License
+
+GPL-3.0-only, see [LICENSE](LICENSE).
