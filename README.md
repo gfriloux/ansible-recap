@@ -64,7 +64,7 @@ ansible-recap result.json
 ```
 
 Options: `--plain` prints raw Markdown instead of rendering with `glow`
-(handy in CI or pipes), and `-` reads the JSON from stdin:
+(handy in CI or pipes; used automatically when `glow` is not installed), and `-` reads the JSON from stdin:
 ```
 ansible-playbook --check -i hosts playbook.yml | ansible-recap --plain -
 ```

@@ -14,6 +14,9 @@ for arg in "$@"; do
 done
 [[ -n $file ]] || usage
 
+# Without glow, fall back to plain Markdown.
+command -v glow >/dev/null 2>&1 || plain=1
+
 if [[ $file == "-" ]]; then
   file=$(mktemp)
   trap 'rm -f "$file"' EXIT
