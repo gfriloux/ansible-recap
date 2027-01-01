@@ -14,6 +14,9 @@ for arg in "$@"; do
 done
 [[ -n $file ]] || usage
 
+# Without glow, fall back to plain Markdown.
+command -v glow >/dev/null 2>&1 || plain=1
+
 if [[ $file == "-" ]]; then
   file=$(mktemp)
   trap 'rm -f "$file"' EXIT
@@ -36,15 +39,31 @@ rows=$(jq -r '
 
 # Tasks with a problem, and the hosts concerned.
 tasks=$(jq -r '
-  [.plays[]?.tasks[]?] [] |
-  . as $t
+  def oneline: tostring | gsub("\n"; " ");
+  def item_failed: .failed == true or has("exception") or ((.rc // 0) != 0);
+  def items($kind):
+    [ .results[]?
+      | select(if $kind == "failed" then item_failed else (.changed == true and (item_failed | not)) end)
+      | "\t\t• \(._ansible_item_label // .item | oneline)"
+        + (if (.msg // "") != "" and $kind == "failed" then ": \(.msg | oneline)" else "" end) ];
+
+  . as $root
+  | [.plays[]?.tasks[]?][] as $t
   | [ $t.hosts | to_entries[]
-      | (if .value.unreachable then "🟥 unreachable"
-         elif .value.failed then "🟥 failed"
-         elif .value.changed then "🟨 changed" else empty end) as $s
-      | "\t 💻 \(.key) (\($s))"
-        + (if $s != "🟨 changed" and (.value.msg // "") != ""
-           then ": \(.value.msg | gsub("\n"; " "))" else "" end)
+      | .key as $h | .value as $v | $root.stats[$h] as $st
+      # ignore_errors leaves no trace in the task result: when the host has
+      # no counted failure, every failed task on it was necessarily ignored.
+      | (if $v.unreachable then "🟥 unreachable"
+         elif $v.failed and ($st.failures // 0) == 0 and ($st.ignored // 0) > 0 then "🟨 failed, ignored"
+         elif $v.failed then "🟥 failed"
+         elif $v.changed then "🟨 changed" else empty end) as $s
+      | "\t 💻 \($h) (\($s))"
+        + (if ($v.results // []) | length > 0 then
+             ($v | if .failed then items("failed") else items("changed") end)
+             | if length > 0 then "\n" + join("\n") else "" end
+           elif $v.failed or $v.unreachable then
+             (if ($v.msg // "") != "" then ": \($v.msg | oneline)" else "" end)
+           else "" end)
     ]
   | select(length > 0)
   | "# task: \($t.task.name)\n" + join("\n") + "\n"
