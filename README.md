@@ -63,6 +63,12 @@ And parse `result.json`:
 ansible-recap result.json
 ```
 
+Options: `--plain` prints raw Markdown instead of rendering with `glow`
+(handy in CI or pipes), and `-` reads the JSON from stdin:
+```
+ansible-playbook --check -i hosts playbook.yml | ansible-recap --plain -
+```
+
 ### Exit codes
 
 | Code | Meaning |

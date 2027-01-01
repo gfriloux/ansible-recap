@@ -1,8 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "Usage: ansible-recap result.json" >&2; exit 2; }
-file="$1"
+usage() { echo "Usage: ansible-recap [--plain] result.json|-" >&2; exit 2; }
+
+plain=0
+file=""
+for arg in "$@"; do
+  case $arg in
+    -p|--plain) plain=1 ;;
+    -h|--help) usage ;;
+    *) [[ -z $file ]] || usage; file="$arg" ;;
+  esac
+done
+[[ -n $file ]] || usage
+
+if [[ $file == "-" ]]; then
+  file=$(mktemp)
+  trap 'rm -f "$file"' EXIT
+  cat > "$file"
+fi
+
 [[ -r $file ]] || { echo "ansible-recap: cannot read '$file'" >&2; exit 2; }
 jq -e '.stats' < "$file" >/dev/null 2>&1 \
   || { echo "ansible-recap: '$file' is not an ansible JSON result" >&2; exit 2; }
@@ -39,5 +56,5 @@ tasks=$(jq -r '
   printf '%s\n' "$rows"
   echo
   printf '%s\n' "$tasks"
-} | glow
+} | if [[ $plain -eq 1 ]]; then cat; else glow; fi
 exit 1

@@ -32,3 +32,15 @@ setup() {
   [[ $output == *boom* ]]
   [[ $output == *"no ssh"* ]]
 }
+
+@test "--plain prints markdown without glow" {
+  run ansible-recap --plain "$BATS_TEST_DIRNAME/failed.json"
+  [ "$status" -eq 1 ]
+  [[ $output == *"| Status | Host |"* ]]
+}
+
+@test "reads stdin with -" {
+  run bash -c 'ansible-recap --plain - < "$1"' _ "$BATS_TEST_DIRNAME/failed.json"
+  [ "$status" -eq 1 ]
+  [[ $output == *boom* ]]
+}
