@@ -1,0 +1,2 @@
+{"plays":[{"tasks":[{"task":{"name":"t"},"hosts":{"a":{"changed":false}}}]}],
+"stats":{"a":{"changed":0,"failures":0,"unreachable":0}}}

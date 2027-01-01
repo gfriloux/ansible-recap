@@ -6,13 +6,12 @@ writeShellApplication {
   runtimeInputs = with pkgs; [
     bash
     jq
-    gum
-    coreutils # tr
+    glow
   ];
 
-  meta  = with lib; {
-    description = "ansible-recap";
-    licence = licences.gpl;
+  meta = with lib; {
+    description = "Summarize changes, failures and unreachable hosts from an ansible JSON result";
+    license = licenses.gpl3Only;
     platforms = platforms.all;
     mainProgram = "ansible-recap";
   };

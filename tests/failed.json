@@ -1,0 +1,2 @@
+{"plays":[{"tasks":[{"task":{"name":"t1"},"hosts":{"a":{"changed":true},"b":{"failed":true,"msg":"boom\nx"},"c":{"unreachable":true,"msg":"no ssh"}}},{"task":{"name":"t2"},"hosts":{"a":{"changed":false}}}]}],
+"stats":{"a":{"changed":1,"failures":0,"unreachable":0},"b":{"changed":0,"failures":1,"unreachable":0},"c":{"changed":0,"failures":0,"unreachable":1},"d":{"changed":0,"failures":0,"unreachable":0}}}

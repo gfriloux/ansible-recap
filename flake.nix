@@ -13,6 +13,22 @@
       default = ansible-recap;
     });
 
+    checks = forAllSystems (pkgs: {
+      tests = pkgs.runCommand "ansible-recap-tests" {
+        nativeBuildInputs = [pkgs.bats pkgs.shellcheck pkgs.jq pkgs.glow];
+      } ''
+        cp -r ${./.} src && chmod -R u+w src && cd src
+        patchShebangs ansible-recap
+        shellcheck ansible-recap
+        bats tests
+        touch $out
+      '';
+    });
+
+    devShells = forAllSystems (pkgs: {
+      default = pkgs.mkShell {packages = with pkgs; [jq glow bats shellcheck];};
+    });
+
     overlays.default = final: _prev: {
       ansible-recap = self.packages.${final.stdenv.hostPlatform.system}.ansible-recap;
     };
