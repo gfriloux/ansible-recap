@@ -44,3 +44,23 @@ setup() {
   [ "$status" -eq 1 ]
   [[ $output == *boom* ]]
 }
+
+@test "loop: failing and changed items are listed" {
+  run ansible-recap --plain "$BATS_TEST_DIRNAME/loop.json"
+  [ "$status" -eq 1 ]
+  [[ $output == *"• b"* ]]
+  [[ $output == *"• a: bad a"* ]]
+  [[ $output == *"• b: bad b"* ]]
+}
+
+@test "ignore_errors only: silent, exit 0" {
+  run ansible-recap --plain "$BATS_TEST_DIRNAME/ignored.json"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "ignored failure is labelled when the host has other changes" {
+  run bash -c 'jq ".stats.localhost.changed=1" "$1" | ansible-recap --plain -' _ "$BATS_TEST_DIRNAME/ignored.json"
+  [ "$status" -eq 1 ]
+  [[ $output == *"failed, ignored"* ]]
+}
